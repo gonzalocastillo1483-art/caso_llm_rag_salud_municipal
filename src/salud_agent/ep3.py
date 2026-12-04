@@ -125,11 +125,15 @@ def write_results(output: Path, rows: list[dict], events: list[dict]) -> Path:
             for record in records:
                 stream.write(json.dumps(record, ensure_ascii=False) + "\n")
     (output / "resumen.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    dashboard = output / "dashboard.html"
+    dashboard.write_text(render_dashboard(metadata, rows, events), encoding="utf-8")
+    return dashboard
+
+
+def render_dashboard(metadata: dict, rows: list[dict], events: list[dict]) -> str:
     dataset = json.dumps({"metadata": metadata, "rows": rows, "events": events}, ensure_ascii=False).replace("<", "\\u003c")
     template = Path(__file__).with_name("dashboard_ep3.html").read_text(encoding="utf-8")
-    dashboard = output / "dashboard.html"
-    dashboard.write_text(template.replace("<!-- DATA -->", dataset), encoding="utf-8")
-    return dashboard
+    return template.replace("<!-- DATA -->", dataset)
 
 
 def main() -> None:

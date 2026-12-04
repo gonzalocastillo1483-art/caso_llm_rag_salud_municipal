@@ -4,6 +4,16 @@ Continuación del caso de atención primaria municipal de la EP1. El prototipo o
 
 ## EP3 · Ejecutar y mostrar en vivo
 
+### Desde el dashboard
+
+```powershell
+.\.venv\Scripts\python.exe -m src.salud_agent.ep3_web --abrir
+```
+
+En [el dashboard local](http://127.0.0.1:8765/) elija **Todos los casos** o un **Escenario** individual y pulse **Ejecutar agente**. El lote completo ejecuta las 24 consultas más una falla controlada. La página muestra métricas, trazas y tokens simulados de la nueva ejecución. Cada corrida se guarda en `runtime/ep3_web/`. Para detener el servidor iniciado en PowerShell, presione `Ctrl+C`. Si el puerto está ocupado, use `--puerto 8766`.
+
+### Desde PowerShell
+
 Con el entorno instalado, ejecute desde la raíz del repositorio:
 
 ```powershell

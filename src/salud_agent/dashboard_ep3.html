@@ -34,6 +34,10 @@
     select { padding: 6px; border: 1px solid #899fa5; background: white; border-radius: 4px; }
     button { cursor: pointer; border: 0; background: transparent; color: #185a91; text-decoration: underline; padding: 4px 1px; }
     button[aria-pressed="true"] { color: #17343b; font-weight: bold; }
+    .run-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0; padding: 16px 0; border-bottom: 1px solid #cdd8db; }
+    .run-controls select { max-width: 100%; }
+    .run-controls button { padding: 7px 14px; border-radius: 4px; background: #176a60; color: white; font-weight: 650; text-decoration: none; }
+    .run-controls button:disabled { opacity: .75; cursor: wait; }
     :focus-visible { outline: 2px solid #2360a0; outline-offset: 3px; }
     .detail { padding: 12px; background: #fff; border-left: 3px solid #187b70; margin-bottom: 14px; overflow-wrap: anywhere; }
     .detail p + p { margin-top: 5px; }
@@ -52,6 +56,7 @@
 <body>
   <header><div><p class="muted">ISY1010 · EP3 · SALUD MUNICIPAL</p><h1>Observabilidad del agente</h1><p class="muted" id="run"></p></div></header>
   <main>
+    <!-- LIVE CONTROLS -->
     <section aria-labelledby="metrics-heading">
       <h2 id="metrics-heading">Métricas de la corrida</h2>
       <dl class="metrics" id="metrics"></dl>
@@ -89,7 +94,7 @@
     }
     const simulation = metadata.token_simulation;
     const mode = simulation ? 'Simulación local de LLM' : 'Modo local determinista';
-    get('run').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · ${mode}`;
+    get('run').textContent = metadata.created_utc ? `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · ${mode}` : 'Sin corridas en esta sesión';
     const cards = [
       ['Precisión ruta + acción', ...ratio(metrics.correct, metrics.requests)],
       ['Fuente esperada en top 1', ...ratio(metrics.top_source_hits, metrics.source_checks)],
@@ -104,7 +109,7 @@
       const metric = add(card, 'dd', value);
       if (count) add(metric, 'small', count);
     }
-    get('injected').textContent = `${metrics.requests} solicitudes del lote regular · Fallas inyectadas fuera de los indicadores generales: ${metrics.injected_errors}`;
+    get('injected').textContent = rows.length ? `${metrics.requests} solicitudes del lote regular · Fallas inyectadas fuera de los indicadores generales: ${metrics.injected_errors}` : 'Aún no hay métricas de ejecución.';
     if (simulation) {
       const tokenMetrics = add(get('injected').parentElement, 'p', undefined, 'muted');
       tokenMetrics.style.marginTop = '8px';
@@ -184,6 +189,11 @@
     }
     get('case').addEventListener('change', update);
     get('status').addEventListener('change', update);
+    get('live-run')?.addEventListener('submit', (event) => {
+      const button = event.currentTarget.querySelector('button');
+      button.disabled = true;
+      button.textContent = 'Ejecutando…';
+    });
     update();
   </script>
 </body>
