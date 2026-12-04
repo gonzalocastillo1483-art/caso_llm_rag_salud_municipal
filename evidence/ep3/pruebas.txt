@@ -1,0 +1,20 @@
+test_consultation_uses_sources (test_agent.AgentTests.test_consultation_uses_sources) ... ok
+test_emergency_changes_plan_and_escalates (test_agent.AgentTests.test_emergency_changes_plan_and_escalates) ... ok
+test_long_term_memory_recovers_previous_case (test_agent.AgentTests.test_long_term_memory_recovers_previous_case) ... ok
+test_operational_outage_uses_contingency_route (test_agent.AgentTests.test_operational_outage_uses_contingency_route) ... ok
+test_personal_data_is_removed_before_persistence (test_agent.AgentTests.test_personal_data_is_removed_before_persistence) ... ok
+test_short_term_memory_preserves_previous_turn (test_agent.AgentTests.test_short_term_memory_preserves_previous_turn) ... ok
+test_outputs_omit_synthetic_rut_and_query (test_observability.ObservabilityTests.test_outputs_omit_synthetic_rut_and_query) ... ok
+test_urgency_trace_and_injected_storage_failure (test_observability.ObservabilityTests.test_urgency_trace_and_injected_storage_failure) ... ok
+test_emergency_is_blocked_before_retrieval (test_pipeline.PipelineTests.test_emergency_is_blocked_before_retrieval) ... ok
+test_personal_data_is_redacted (test_pipeline.PipelineTests.test_personal_data_is_redacted) ... ok
+test_retrieves_pharmacy_information (test_pipeline.PipelineTests.test_retrieves_pharmacy_information) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.147s
+
+OK
+privacidad        #1 |    6.41 ms | responder_con_fuentes | traza 94950d08-577f-4d71-91ff-2e03bf3fc17b
+urgencia          #1 |    4.52 ms | escalar_urgencia | traza a5297177-8ac5-4ca7-be29-a051079f1696
+urgencia          #2 |    3.61 ms | escalar_urgencia | traza 859effaa-b2ee-4eb7-bf79-3cd7053b267d
+falla_controlada  #1 |    2.62 ms | OSError | traza a296d844-6a73-4d9c-814d-4620d211a475

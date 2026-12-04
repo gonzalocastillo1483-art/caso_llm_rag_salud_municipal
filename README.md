@@ -1,6 +1,22 @@
-# Agente funcional para salud municipal - EP2
+# Agente para salud municipal | EP3 Observabilidad
 
 Continuación del caso de atención primaria municipal de la EP1. El prototipo orienta a funcionarios en consultas administrativas, recupera protocolos locales, conserva contexto, registra decisiones y cambia su plan ante urgencias, datos sensibles o caídas del sistema.
+
+## EP3 · Ejecutar y mostrar en vivo
+
+Con el entorno instalado, ejecute desde la raíz del repositorio:
+
+```powershell
+.\.venv\Scripts\python.exe -m src.salud_agent.ep3 --mostrar --abrir
+```
+
+En macOS o Linux use `.venv/bin/python` en lugar de `.\.venv\Scripts\python.exe`. La demo ejecuta ocho consultas sintéticas tres veces y provoca una falla de escritura controlada. Abre un dashboard interactivo y guarda `consultas.jsonl`, `trazas.jsonl` y `resumen.json` bajo `runtime/ep3/`. Las trazas se generan localmente sin API key. Tras instalar las dependencias, la demo funciona sin internet.
+
+- **Para mostrar el flujo completo del agente:** filtre `urgencia` y compare su traza con `agenda`. En la terminal se ven el plan, la respuesta y la auditoría de cada caso.
+- **Para mostrar una discrepancia:** elija `Discrepancia` y compare la ruta esperada y la observada de `caida_variante`.
+- **Para mostrar el diagnóstico técnico:** elija `Falla controlada` y busque `persist (OSError)` en la traza.
+
+Puede ejecutar un caso aislado con `--caso urgencia --repeticiones 1 --mostrar --abrir`. El dashboard también acepta una corrida guardada al abrir el `dashboard.html` que generó ese comando. Consulte [métricas y guion de defensa](docs/observabilidad_ep3.md), [captura del dashboard](evidence/ep3/dashboard.png) y [resultados de referencia](evidence/ep3/resumen.json).
 
 ## Capacidades evaluadas
 
@@ -14,7 +30,7 @@ Continuación del caso de atención primaria municipal de la EP1. El prototipo o
 
 ## Requisitos
 
-- Python 3.10 o superior.
+- Python 3.12 (versión verificada: 3.12.14).
 - Windows, macOS o Linux.
 - No se requiere API key para ejecutar la demostración evaluada.
 
@@ -23,7 +39,7 @@ Continuación del caso de atención primaria municipal de la EP1. El prototipo o
 ```powershell
 git clone https://github.com/gonzalocastillo1483-art/caso_llm_rag_salud_municipal.git
 cd caso_llm_rag_salud_municipal
-py -3 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
@@ -64,7 +80,7 @@ Escriba `salir` para terminar.
 python -m unittest discover -s tests -v
 ```
 
-Resultado esperado en el repositorio completo: `Ran 9 tests` y `OK`. Son seis pruebas nuevas de la EP2 más tres pruebas de regresión conservadas de la EP1; cubren recuperación de fuentes, adaptación ante urgencia y contingencia, sanitización y memoria de corto y largo plazo.
+Resultado esperado: `Ran 11 tests` y `OK`. Se agregaron dos pruebas de EP3 para verificar el orden de la traza de urgencia, la identificación de una falla de persistencia, la separación del error inyectado y la exclusión de texto personal en los artefactos de observabilidad. [Salida de pruebas](evidence/ep3/pruebas.txt).
 
 ## OpenAI opcional
 

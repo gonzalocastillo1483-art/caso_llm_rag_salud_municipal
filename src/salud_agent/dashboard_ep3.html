@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EP3 | Observabilidad del agente</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #182a31; background: #f6f8f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #142e36; color: #fff; }
+    header div, main { max-width: 1300px; margin: auto; padding: 20px 28px; }
+    h1 { font-size: 25px; margin: 3px 0; }
+    h2 { font-size: 17px; margin: 0 0 12px; }
+    p { margin: 0; }
+    .muted { color: #496069; font-size: 13px; }
+    header .muted { color: #c8dce0; }
+    section { padding: 18px 0; border-bottom: 1px solid #cdd8db; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 0 0 8px; }
+    .metric { background: white; border: 1px solid #cdd8db; padding: 12px; border-top: 3px solid #187b70; }
+    dt { font-size: 13px; }
+    dd { margin: 4px 0; font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .metric small { display: block; font-size: 12px; font-weight: 400; color: #496069; }
+    .graphs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
+    .bars { display: grid; gap: 8px; }
+    .bar { display: grid; grid-template-columns: minmax(85px, 130px) minmax(35px, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
+    .bar span:first-child { overflow-wrap: anywhere; }
+    .track { height: 9px; background: #e1e9eb; border-radius: 2px; }
+    .fill { display: block; height: 100%; border-radius: 2px; background: #287c72; }
+    #case-bars .fill { background: #345d8b; }
+    .filter { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+    label { display: grid; gap: 4px; font-size: 13px; }
+    select, button { font: inherit; color: inherit; }
+    select { padding: 6px; border: 1px solid #899fa5; background: white; border-radius: 4px; }
+    button { cursor: pointer; border: 0; background: transparent; color: #185a91; text-decoration: underline; padding: 4px 1px; }
+    button[aria-pressed="true"] { color: #17343b; font-weight: bold; }
+    :focus-visible { outline: 2px solid #2360a0; outline-offset: 3px; }
+    .detail { padding: 12px; background: #fff; border-left: 3px solid #187b70; margin-bottom: 14px; overflow-wrap: anywhere; }
+    .detail p + p { margin-top: 5px; }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px; white-space: nowrap; border-bottom: 1px solid #dee6e8; }
+    th { color: #314e56; }
+    tr[aria-selected="true"] { background: #e3f0ee; }
+    .warn { color: #8e3618; font-weight: 650; }
+    @media (max-width: 700px) {
+      header div, main { padding-inline: 14px; }
+      .graphs { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header><div><p class="muted">ISY1010 · EP3 · SALUD MUNICIPAL</p><h1>Observabilidad del agente</h1><p class="muted" id="run"></p></div></header>
+  <main>
+    <section aria-labelledby="metrics-heading">
+      <h2 id="metrics-heading">Métricas de la corrida</h2>
+      <dl class="metrics" id="metrics"></dl>
+      <p class="muted" id="injected"></p>
+    </section>
+    <section class="graphs" aria-label="Distribución de latencias">
+      <div><h2>Mediana por nodo · ms</h2><div class="bars" id="node-bars"></div></div>
+      <div><h2>Mediana por caso · ms</h2><div class="bars" id="case-bars"></div></div>
+    </section>
+    <section aria-labelledby="traces-heading">
+      <h2 id="traces-heading">Consultas y trazas</h2>
+      <div class="filter">
+        <label>Caso <select id="case"><option value="">Todos</option></select></label>
+        <label>Resultado <select id="status"><option value="">Todos</option><option value="match">Coincide</option><option value="mismatch">Discrepancia</option><option value="error">Error técnico</option><option value="injected">Falla controlada</option></select></label>
+        <p class="muted" id="count"></p>
+      </div>
+      <div class="detail" id="detail" aria-live="polite"></div>
+      <div class="scroll"><table><thead><tr><th scope="col">Traza</th><th scope="col">Caso</th><th scope="col">Ruta</th><th scope="col">Acción</th><th scope="col">Latencia</th><th scope="col">Resultado</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+  </main>
+  <script type="application/json" id="data"><!-- DATA --></script>
+  <script>
+    const { metadata, rows, events } = JSON.parse(document.querySelector('#data').textContent);
+    const metrics = metadata.metrics;
+    const get = (name) => document.getElementById(name);
+    const fmt = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
+    const ms = (value) => value === null ? '—' : `${fmt.format(value)} ms`;
+    const ratio = (a, b) => b ? [`${fmt.format(100 * a / b)} %`, `${a}/${b}`] : ['—'];
+    function add(parent, tag, value, className) {
+      const child = document.createElement(tag);
+      if (value !== undefined) child.textContent = value;
+      if (className) child.className = className;
+      parent.append(child);
+      return child;
+    }
+    get('run').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · Modo local determinista`;
+    const cards = [
+      ['Precisión ruta + acción', ...ratio(metrics.correct, metrics.requests)],
+      ['Fuente esperada en top 1', ...ratio(metrics.top_source_hits, metrics.source_checks)],
+      ['Consistencia por caso', ...ratio(metrics.consistent_cases, metrics.repeated_cases)],
+      ['Errores técnicos', ...ratio(metrics.technical_errors, metrics.requests)],
+      ['Latencia mediana', ms(metrics.p50_ms)], ['Latencia P95', ms(metrics.p95_ms)],
+      ['CPU acumulada del proceso', ms(metrics.cpu_total_ms)],
+    ];
+    for (const [name, value, count] of cards) {
+      const card = add(get('metrics'), 'div', undefined, 'metric');
+      add(card, 'dt', name);
+      const metric = add(card, 'dd', value);
+      if (count) add(metric, 'small', count);
+    }
+    get('injected').textContent = `${metrics.requests} solicitudes del lote regular · Fallas inyectadas fuera de los indicadores generales: ${metrics.injected_errors}`;
+    function plot(target, entries) {
+      entries.sort((a, b) => b[1] - a[1]);
+      const max = Math.max(0.001, ...entries.map((entry) => entry[1]));
+      for (const [name, value, count] of entries) {
+        const bar = add(target, 'div', undefined, 'bar');
+        add(bar, 'span', name);
+        const track = add(bar, 'span', undefined, 'track');
+        track.setAttribute('aria-hidden', 'true');
+        add(track, 'span', undefined, 'fill').style.width = `${100 * value / max}%`;
+        add(bar, 'span', `${ms(value)} · n=${count}`);
+      }
+    }
+    plot(get('node-bars'), Object.entries(metrics.nodes).map(([name, value]) => [name, value.median_ms, value.count]));
+    const byCase = new Map();
+    for (const row of rows.filter((row) => !row.injected)) {
+      if (!byCase.has(row.case)) byCase.set(row.case, []);
+      byCase.get(row.case).push(row.duration_ms);
+    }
+    plot(get('case-bars'), [...byCase].map(([name, values]) => {
+      values.sort((a, b) => a - b);
+      return [name, (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2, values.length];
+    }));
+    for (const name of new Set(rows.map((row) => row.case))) add(get('case'), 'option', name).value = name;
+
+    let selected;
+    function showTrace(row) {
+      const detail = get('detail');
+      detail.replaceChildren();
+      if (!row) return add(detail, 'p', 'Sin consultas para este filtro.');
+      add(detail, 'p', `${row.case} #${row.repetition} · UTC ${row.timestamp_utc} · CPU ${ms(row.cpu_ms)}`);
+      add(detail, 'p', `Traza ${row.trace_id} · Auditoría ${row.audit_id || 'sin ID'}`, 'muted');
+      add(detail, 'p', `Esperado ${row.expected_route} / ${row.expected_action} · Observado ${row.route || '—'} / ${row.action || row.error_type || '—'}`);
+      if (row.expected_source || row.top_source) add(detail, 'p', `Fuente esperada ${row.expected_source || '—'} · Primera cita ${row.top_source || '—'}`, 'muted');
+      add(detail, 'p', events.filter((event) => event.trace_id === row.trace_id).map((event) =>
+        `${event.node} ${ms(event.duration_ms)}${event.status === 'error' ? ` (${event.error_type})` : ''}`
+      ).join(' → ') || 'Sin eventos de nodo registrados.');
+    }
+    function update() {
+      const status = get('status').value;
+      const filtered = rows.filter((row) => {
+        if (get('case').value && get('case').value !== row.case) return false;
+        if (status === 'injected') return row.injected;
+        if (status === 'error') return row.status === 'error' && !row.injected;
+        if (status === 'match') return row.correct;
+        if (status === 'mismatch') return row.status === 'ok' && !row.correct;
+        return true;
+      });
+      if (!filtered.some((row) => row.trace_id === selected)) selected = filtered[0]?.trace_id;
+      showTrace(filtered.find((row) => row.trace_id === selected));
+      get('count').textContent = `${filtered.length} de ${rows.length} consultas`;
+      const body = get('rows');
+      body.replaceChildren();
+      for (const row of filtered) {
+        const tr = add(body, 'tr');
+        tr.setAttribute('aria-selected', row.trace_id === selected);
+        const button = add(add(tr, 'td'), 'button', row.trace_id.slice(0, 8));
+        button.setAttribute('aria-label', `Ver traza ${row.trace_id.slice(0, 8)} de ${row.case}`);
+        button.setAttribute('aria-pressed', row.trace_id === selected);
+        button.addEventListener('click', () => {
+          selected = row.trace_id;
+          showTrace(row);
+          for (const current of body.querySelectorAll('tr')) {
+            const active = current === tr;
+            current.setAttribute('aria-selected', active);
+            current.querySelector('button').setAttribute('aria-pressed', active);
+          }
+        });
+        for (const value of [`${row.case} #${row.repetition}`, row.route || '—', row.action || '—', ms(row.duration_ms)]) add(tr, 'td', value);
+        add(tr, 'td', row.injected ? 'Falla controlada' : row.status === 'error' ? 'Error técnico' : row.correct ? 'Coincide' : 'Discrepancia', row.correct ? undefined : 'warn');
+      }
+    }
+    get('case').addEventListener('change', update);
+    get('status').addEventListener('change', update);
+    update();
+  </script>
+</body>
+</html>

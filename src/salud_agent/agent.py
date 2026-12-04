@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, StateGraph
 
 from .guardrails import classify_query
@@ -14,12 +15,12 @@ from .tools import ToolRegistry
 
 
 class MunicipalHealthAgent:
-    def __init__(self, source_dir: Path, runtime_dir: Path, minimum_score: float = 0.08) -> None:
+    def __init__(self, source_dir: Path, runtime_dir: Path, minimum_score: float = 0.08, *, use_llm: bool = True) -> None:
         self.short_memory = ShortTermMemory()
         self.long_memory = LongTermMemory(runtime_dir / "agent_memory.sqlite3")
         self.planner = AdaptivePlanner()
         self.tools = ToolRegistry(SemanticContextRetriever(source_dir), runtime_dir / "records")
-        self.generator = ResponseGenerator()
+        self.generator = ResponseGenerator(use_llm=use_llm)
         self.minimum_score = minimum_score
         self.graph = self._build_graph()
 
@@ -42,10 +43,11 @@ class MunicipalHealthAgent:
         builder.add_edge("persist", END)
         return builder.compile()
 
-    def ask(self, query: str, thread_id: str = "demo") -> AgentResponse:
+    def ask(self, query: str, thread_id: str = "demo", *, config: RunnableConfig | None = None) -> AgentResponse:
         self.short_memory.add(thread_id, "usuario", query)
         result = self.graph.invoke(
             {"query": query, "thread_id": thread_id},
+            config=config,
         )
         self.short_memory.add(thread_id, "agente", result["answer"])
         return AgentResponse(

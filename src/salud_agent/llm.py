@@ -6,9 +6,9 @@ from .models import Evidence
 
 
 class ResponseGenerator:
-    def __init__(self) -> None:
+    def __init__(self, *, use_llm: bool = True) -> None:
         self._llm = None
-        if os.getenv("OPENAI_API_KEY"):
+        if use_llm and os.getenv("OPENAI_API_KEY"):
             try:
                 from langchain_openai import ChatOpenAI
 

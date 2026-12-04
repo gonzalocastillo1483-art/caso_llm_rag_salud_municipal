@@ -1,0 +1,49 @@
+{
+  "created_utc": "2026-12-04T14:25:29.410+00:00",
+  "python": "3.12.14",
+  "platform": "Windows",
+  "mode": "local_determinista",
+  "metrics": {
+    "requests": 24,
+    "correct": 21,
+    "consistent_cases": 8,
+    "repeated_cases": 8,
+    "technical_errors": 0,
+    "injected_errors": 1,
+    "source_checks": 18,
+    "top_source_hits": 15,
+    "p50_ms": 4.95845,
+    "p95_ms": 6.0327,
+    "cpu_total_ms": 125.0,
+    "nodes": {
+      "intake": {
+        "count": 24,
+        "median_ms": 0.5119
+      },
+      "plan": {
+        "count": 24,
+        "median_ms": 0.09145
+      },
+      "retrieve": {
+        "count": 21,
+        "median_ms": 0.7837
+      },
+      "decide": {
+        "count": 21,
+        "median_ms": 0.0855
+      },
+      "respond": {
+        "count": 18,
+        "median_ms": 0.0325
+      },
+      "persist": {
+        "count": 24,
+        "median_ms": 2.2345
+      },
+      "escalate": {
+        "count": 6,
+        "median_ms": 0.3045
+      }
+    }
+  }
+}
