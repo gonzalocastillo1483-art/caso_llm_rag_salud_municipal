@@ -1,0 +1,59 @@
+{
+  "created_utc": "2026-12-04T22:30:54.516+00:00",
+  "python": "3.12.14",
+  "platform": "Windows",
+  "mode": "simulacion_llm",
+  "metrics": {
+    "requests": 24,
+    "correct": 21,
+    "consistent_cases": 8,
+    "repeated_cases": 8,
+    "technical_errors": 0,
+    "injected_errors": 0,
+    "source_checks": 18,
+    "top_source_hits": 15,
+    "p50_ms": 14.9593,
+    "p95_ms": 17.6368,
+    "cpu_total_ms": 343.75,
+    "nodes": {
+      "intake": {
+        "count": 24,
+        "median_ms": 1.8247499999999999
+      },
+      "plan": {
+        "count": 24,
+        "median_ms": 0.259
+      },
+      "retrieve": {
+        "count": 21,
+        "median_ms": 2.5007
+      },
+      "decide": {
+        "count": 21,
+        "median_ms": 0.2686
+      },
+      "respond": {
+        "count": 18,
+        "median_ms": 0.69245
+      },
+      "persist": {
+        "count": 24,
+        "median_ms": 6.581049999999999
+      },
+      "escalate": {
+        "count": 6,
+        "median_ms": 1.0584
+      }
+    }
+  },
+  "token_simulation": {
+    "model_reference": "gpt-4o-mini",
+    "regular_requests": 24,
+    "simulated_generations": 18,
+    "skipped_generation": 6,
+    "mean_input_tokens": 571.7777777777778,
+    "mean_output_tokens": 220.16666666666666,
+    "total_input_tokens": 10292,
+    "total_output_tokens": 3963
+  }
+}

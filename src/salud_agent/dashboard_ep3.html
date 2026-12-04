@@ -87,7 +87,9 @@
       parent.append(child);
       return child;
     }
-    get('run').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · Modo local determinista`;
+    const simulation = metadata.token_simulation;
+    const mode = simulation ? 'Simulación local de LLM' : 'Modo local determinista';
+    get('run').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · ${mode}`;
     const cards = [
       ['Precisión ruta + acción', ...ratio(metrics.correct, metrics.requests)],
       ['Fuente esperada en top 1', ...ratio(metrics.top_source_hits, metrics.source_checks)],
@@ -103,6 +105,11 @@
       if (count) add(metric, 'small', count);
     }
     get('injected').textContent = `${metrics.requests} solicitudes del lote regular · Fallas inyectadas fuera de los indicadores generales: ${metrics.injected_errors}`;
+    if (simulation) {
+      const tokenMetrics = add(get('injected').parentElement, 'p', undefined, 'muted');
+      tokenMetrics.style.marginTop = '8px';
+      tokenMetrics.textContent = `Tokens de contenido simulados (${simulation.model_reference}): ${fmt.format(simulation.total_input_tokens)} de entrada + ${fmt.format(simulation.total_output_tokens)} de salida. ${simulation.simulated_generations} consultas con generación y ${simulation.skipped_generation} sin generación.`;
+    }
     function plot(target, entries) {
       entries.sort((a, b) => b[1] - a[1]);
       const max = Math.max(0.001, ...entries.map((entry) => entry[1]));
@@ -136,6 +143,7 @@
       add(detail, 'p', `Traza ${row.trace_id} · Auditoría ${row.audit_id || 'sin ID'}`, 'muted');
       add(detail, 'p', `Esperado ${row.expected_route} / ${row.expected_action} · Observado ${row.route || '—'} / ${row.action || row.error_type || '—'}`);
       if (row.expected_source || row.top_source) add(detail, 'p', `Fuente esperada ${row.expected_source || '—'} · Primera cita ${row.top_source || '—'}`, 'muted');
+      if (simulation) add(detail, 'p', row.generation_simulated ? `Tokens simulados: ${fmt.format(row.input_tokens)} de entrada · ${fmt.format(row.output_tokens)} de salida` : 'Generación omitida · 0 tokens', 'muted');
       add(detail, 'p', events.filter((event) => event.trace_id === row.trace_id).map((event) =>
         `${event.node} ${ms(event.duration_ms)}${event.status === 'error' ? ` (${event.error_type})` : ''}`
       ).join(' → ') || 'Sin eventos de nodo registrados.');

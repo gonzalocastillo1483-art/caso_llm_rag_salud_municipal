@@ -31,6 +31,10 @@ flowchart LR
 
 Datos completos en [`evidence/ep3`](../evidence/ep3). El lote es local, secuencial y de tamaño reducido. Los tiempos excluyen la indexación inicial, la importación de paquetes y la exportación del dashboard. CPU es tiempo del proceso, con resolución dependiente del sistema operativo. La coincidencia de ruta y acción no evalúa toda la redacción, y el acierto de fuente solo valida la primera cita.
 
+### Simulación de tokens
+
+En una corrida adicional con los mismos ocho casos y tres repeticiones por caso, 18 de las 24 consultas llegaron a generación. El prompt real del agente totalizó **10.292 tokens de entrada** y las respuestas locales simuladas totalizaron **3.963 de salida**. Los promedios por generación fueron 571,8 y 220,2 tokens, respectivamente. Las otras seis solicitudes escalaron antes de generar y registraron cero tokens. Se utilizó la codificación de `gpt-4o-mini` para contar contenido. No hubo llamadas de API ni medición de facturación. Los [resultados de la simulación](../evidence/ep3_tokens/resumen.json) se mantienen separados de la corrida de referencia.
+
 ## Evidencia que conviene abrir
 
 | Comparación | Observación reproducible | Próximo experimento |

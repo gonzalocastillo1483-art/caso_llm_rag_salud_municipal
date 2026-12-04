@@ -16,6 +16,7 @@ from langsmith import tracing_context
 from .agent import MunicipalHealthAgent
 from .demo import print_result
 from .observability import GraphTrace, summarize, utc_now
+from .token_simulation import TokenSimulation, summarize_tokens
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,7 +45,7 @@ CASES = (
 )
 
 
-def evaluate(agent, case: Case, repetition: int, *, injected=False, show=False):
+def evaluate(agent, case: Case, repetition: int, *, injected=False, show=False, simulation=None):
     trace = GraphTrace()
     wall_start = perf_counter_ns()
     cpu_start = process_time_ns()
@@ -80,6 +81,8 @@ def evaluate(agent, case: Case, repetition: int, *, injected=False, show=False):
         "cpu_ms": cpu_ms,
         "audit_id": result.audit_id if result else None,
     }
+    if simulation is not None:
+        row.update(simulation.take_usage())
     if show and result:
         print_result(case.question, result)
     print(f"{row['case']:<17} #{repetition} | {duration_ms:7.2f} ms | "
@@ -87,19 +90,22 @@ def evaluate(agent, case: Case, repetition: int, *, injected=False, show=False):
     return row, trace.events
 
 
-def run_suite(cases, repetitions: int, *, inject: bool, show: bool):
+def run_suite(cases, repetitions: int, *, inject: bool, show: bool, simulate_tokens=False):
     rows, events = [], []
     with TemporaryDirectory(prefix="salud-ep3-") as runtime, tracing_context(enabled=False):
         agent = MunicipalHealthAgent(ROOT / "data" / "source_documents", Path(runtime), use_llm=False)
+        simulation = TokenSimulation() if simulate_tokens else None
+        if simulation is not None:
+            agent.generator = simulation
         for repetition in range(1, repetitions + 1):
             for case in cases:
-                row, spans = evaluate(agent, case, repetition, show=show)
+                row, spans = evaluate(agent, case, repetition, show=show, simulation=simulation)
                 rows.append(row)
                 events.extend(spans)
         if inject:
             # Force one storage failure at the tool boundary in the synthetic suite only.
             with patch.object(agent.tools, "registrar_caso", side_effect=OSError("falla controlada")):
-                row, spans = evaluate(agent, CASES[0], 1, injected=True)
+                row, spans = evaluate(agent, CASES[0], 1, injected=True, simulation=simulation)
             rows.append(row)
             events.extend(spans)
     return rows, events
@@ -111,6 +117,9 @@ def write_results(output: Path, rows: list[dict], events: list[dict]) -> Path:
         "created_utc": utc_now(), "python": platform.python_version(), "platform": platform.system(),
         "mode": "local_determinista", "metrics": summarize(rows, events),
     }
+    if rows and "generation_simulated" in rows[0]:
+        metadata["mode"] = "simulacion_llm"
+        metadata["token_simulation"] = summarize_tokens(rows)
     for name, records in [("consultas.jsonl", rows), ("trazas.jsonl", events)]:
         with (output / name).open("w", encoding="utf-8") as stream:
             for record in records:
@@ -130,6 +139,7 @@ def main() -> None:
     parser.add_argument("--mostrar", action="store_true", help="Muestra también las respuestas completas del agente")
     parser.add_argument("--abrir", action="store_true", help="Abre el dashboard al terminar")
     parser.add_argument("--sin-falla", action="store_true", help="Omite la prueba de falla controlada")
+    parser.add_argument("--simular-tokens", action="store_true", help="Cuenta tokens de contenido con una respuesta local simulada")
     parser.add_argument("--salida", type=Path, help="Carpeta nueva donde se guardará la corrida")
     args = parser.parse_args()
     if args.repeticiones < 1:
@@ -138,7 +148,8 @@ def main() -> None:
     if output.exists():
         parser.error("--salida debe apuntar a una carpeta nueva")
     cases = [case for case in CASES if args.caso in (None, case.name)]
-    rows, events = run_suite(cases, args.repeticiones, inject=not args.sin_falla and args.caso is None, show=args.mostrar)
+    rows, events = run_suite(cases, args.repeticiones, inject=not args.sin_falla and args.caso is None,
+                            show=args.mostrar, simulate_tokens=args.simular_tokens)
     dashboard = write_results(output, rows, events).resolve()
     print(f"\nDashboard: {dashboard}\nLogs y trazas: {dashboard.parent}")
     if args.abrir:

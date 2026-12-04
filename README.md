@@ -18,6 +18,14 @@ En macOS o Linux use `.venv/bin/python` en lugar de `.\.venv\Scripts\python.exe`
 
 Puede ejecutar un caso aislado con `--caso urgencia --repeticiones 1 --mostrar --abrir`. El dashboard también acepta una corrida guardada al abrir el `dashboard.html` que generó ese comando. Consulte [métricas y guion de defensa](docs/observabilidad_ep3.md), [captura del dashboard](evidence/ep3/dashboard.png) y [resultados de referencia](evidence/ep3/resumen.json).
 
+### Simulación del uso de tokens de un LLM
+
+```powershell
+.\.venv\Scripts\python.exe -m src.salud_agent.ep3 --simular-tokens --sin-falla --abrir
+```
+
+La simulación ejecuta el agente local, arma el mismo texto de entrada del modo con LLM y usa una respuesta determinista como salida simulada. `tiktoken` cuenta los tokens de ambos textos con la codificación de referencia de `gpt-4o-mini`. Se pueden ver los totales y el desglose por consulta. La primera carga del vocabulario del tokenizador puede necesitar internet. Los conteos corresponden al contenido de la simulación y excluyen metadatos del proveedor, llamadas de API y consumo facturado. Evidencia en [`evidence/ep3_tokens`](evidence/ep3_tokens).
+
 ## Capacidades evaluadas
 
 - Orquestación explícita con `LangGraph`.
@@ -80,7 +88,7 @@ Escriba `salir` para terminar.
 python -m unittest discover -s tests -v
 ```
 
-Resultado esperado: `Ran 11 tests` y `OK`. Se agregaron dos pruebas de EP3 para verificar el orden de la traza de urgencia, la identificación de una falla de persistencia, la separación del error inyectado y la exclusión de texto personal en los artefactos de observabilidad. [Salida de pruebas](evidence/ep3/pruebas.txt).
+Resultado esperado: `Ran 12 tests` y `OK`. Las pruebas de EP3 cubren la traza de urgencia, el error de persistencia inyectado, la exclusión de texto personal y el conteo de tokens en rutas que omiten la generación. [Salida de pruebas](evidence/ep3_tokens/pruebas.txt).
 
 ## OpenAI opcional
 

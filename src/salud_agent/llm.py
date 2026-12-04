@@ -18,14 +18,17 @@ class ResponseGenerator:
 
     def generate(self, query: str, route: str, evidence: list[Evidence], memory: list[str]) -> str:
         if self._llm is not None:
-            context = "\n".join(f"[{item.citation}] {item.text}" for item in evidence)
-            prompt = (
-                "Eres un asistente administrativo de salud municipal. Usa solo el contexto entregado, "
-                "cita las fuentes entre corchetes, no diagnostiques y deriva si falta respaldo.\n"
-                f"Ruta: {route}\nConsulta: {query}\nMemoria: {memory}\nContexto:\n{context}"
-            )
-            return str(self._llm.invoke(prompt).content)
+            return str(self._llm.invoke(self.build_prompt(query, route, evidence, memory)).content)
         return self._deterministic(query, route, evidence)
+
+    @staticmethod
+    def build_prompt(query: str, route: str, evidence: list[Evidence], memory: list[str]) -> str:
+        context = "\n".join(f"[{item.citation}] {item.text}" for item in evidence)
+        return (
+            "Eres un asistente administrativo de salud municipal. Usa solo el contexto entregado, "
+            "cita las fuentes entre corchetes, no diagnostiques y deriva si falta respaldo.\n"
+            f"Ruta: {route}\nConsulta: {query}\nMemoria: {memory}\nContexto:\n{context}"
+        )
 
     @staticmethod
     def _deterministic(query: str, route: str, evidence: list[Evidence]) -> str:
