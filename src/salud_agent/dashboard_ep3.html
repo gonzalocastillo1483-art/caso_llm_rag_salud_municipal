@@ -81,7 +81,7 @@
       <h2 id="traces-heading">Consultas y trazas</h2>
       <div class="filter">
         <label>Caso <select id="case"><option value="">Todos</option></select></label>
-        <label>Resultado <select id="status"><option value="">Todos</option><option value="match">Coincide</option><option value="mismatch">Discrepancia</option><option value="error">Error técnico</option><option value="injected">Falla controlada</option></select></label>
+        <label>Resultado <select id="status"><option value="">Todos</option><option value="match">Coincide</option><option value="mismatch">Discrepancia</option><option value="error">Error técnico</option></select></label>
         <p class="muted" id="count"></p>
       </div>
       <div class="detail" id="detail" aria-live="polite"></div>
@@ -152,6 +152,7 @@
       return [name, (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2, values.length];
     }));
     for (const name of new Set(rows.map((row) => row.case))) add(get('case'), 'option', name).value = name;
+    if (rows.some((row) => row.injected)) add(get('status'), 'option', 'Falla controlada').value = 'injected';
 
     const routes = { administrativa: 'Administrativa', sensible: 'Datos sensibles', contingencia: 'Contingencia', emergencia: 'Posible urgencia' };
     const actions = { responder_con_fuentes: 'Responder con fuentes', aplicar_contingencia: 'Aplicar contingencia', escalar_urgencia: 'Derivar por urgencia', escalar_sin_evidencia: 'Derivar por falta de respaldo' };

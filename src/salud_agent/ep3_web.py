@@ -27,7 +27,7 @@ class DashboardSession:
     def run(self, selected: str) -> None:
         full_run = selected == "todos"
         cases = CASES if full_run else [CASES_BY_NAME[selected]]
-        rows, events = run_suite(cases, 3 if full_run else 1, inject=full_run, show=False, simulate_tokens=True)
+        rows, events = run_suite(cases, 3 if full_run else 1, inject=False, show=False, simulate_tokens=True)
         self.dashboard = write_results(self.output / uuid4().hex[:12], rows, events)
         self.selected = selected
 

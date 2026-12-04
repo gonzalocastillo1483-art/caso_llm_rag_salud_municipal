@@ -44,14 +44,14 @@ En una corrida adicional con los mismos ocho casos y tres repeticiones por caso,
 | `falla_controlada` | La herramienta de registro lanzó `OSError`; `persist` quedó marcado como error y la solicitud quedó sin ID de auditoría. | Diseñar reintentos acotados con clave idempotente y verificar que se emita un solo registro por consulta. |
 | Duraciones por nodo | `persist` registró la mayor mediana (2,23 ms); `retrieve` tuvo 0,78 ms. | Separar tiempos de escritura JSONL y SQLite y ejecutar carga concurrente con percentiles y errores por ruta. |
 
-La falla se inyecta mediante `patch.object` durante una sola invocación del lote sintético. La telemetría no exporta consultas, respuestas, memoria ni mensajes de excepción. La demo fuerza la generación local y desactiva el trazado remoto de LangSmith. Para uso institucional se requiere revisar la memoria corta del agente, el tratamiento de texto que pueda contener datos personales, la retención de eventos y los permisos de acceso. El lote describe comportamiento técnico de un prototipo académico y usa protocolos simulados.
+En la corrida de referencia se inyectó una falla mediante `patch.object` durante una invocación adicional. La demo actual usa las 24 consultas regulares. La telemetría no exporta consultas, respuestas, memoria ni mensajes de excepción. La demo fuerza la generación local y desactiva el trazado remoto de LangSmith. Para uso institucional se requiere revisar la memoria corta del agente, el tratamiento de texto que pueda contener datos personales, la retención de eventos y los permisos de acceso. El lote describe comportamiento técnico de un prototipo académico y usa protocolos simulados.
 
 ## Defensa individual en 20 minutos
 
 1. **0–2 min.** Presentar el caso municipal y señalar dónde entran la recuperación, las decisiones y el registro.
-2. **2–5 min.** Ejecutar `python -m src.salud_agent.ep3 --mostrar --abrir`. Mostrar la respuesta, la ruta, el plan y el ID de auditoría en terminal.
-3. **5–8 min.** Abrir el dashboard. Comparar una traza de agenda con urgencia y ubicar el nodo con mayor mediana.
-4. **8–10 min.** Filtrar discrepancias, comparar `caida` y `caida_variante`, y abrir luego la falla controlada de `persist`.
+2. **2–5 min.** Abrir el dashboard con `python -m src.salud_agent.ep3_web --abrir`. Seleccionar Todos los casos y pulsar Ejecutar agente.
+3. **5–8 min.** Mostrar los indicadores principales. Comparar los tokens de una consulta de agenda y una de urgencia.
+4. **8–10 min.** Filtrar discrepancias y comparar la ruta esperada y observada de `caida_variante` con el resultado de `caida`.
 5. **10–20 min.** Defender la diferencia entre precisión y consistencia, el denominador de errores, las limitaciones de la muestra y cómo verificar las mejoras propuestas.
 
 ## Uso de IA

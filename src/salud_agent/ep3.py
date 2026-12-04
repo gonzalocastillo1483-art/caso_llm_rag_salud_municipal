@@ -142,7 +142,7 @@ def main() -> None:
     parser.add_argument("--repeticiones", type=int, default=3)
     parser.add_argument("--mostrar", action="store_true", help="Muestra también las respuestas completas del agente")
     parser.add_argument("--abrir", action="store_true", help="Abre el dashboard al terminar")
-    parser.add_argument("--sin-falla", action="store_true", help="Omite la prueba de falla controlada")
+    parser.add_argument("--sin-falla", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--simular-tokens", action="store_true", help="Cuenta tokens de contenido con una respuesta local simulada")
     parser.add_argument("--salida", type=Path, help="Carpeta nueva donde se guardará la corrida")
     args = parser.parse_args()
@@ -152,7 +152,7 @@ def main() -> None:
     if output.exists():
         parser.error("--salida debe apuntar a una carpeta nueva")
     cases = [case for case in CASES if args.caso in (None, case.name)]
-    rows, events = run_suite(cases, args.repeticiones, inject=not args.sin_falla and args.caso is None,
+    rows, events = run_suite(cases, args.repeticiones, inject=False,
                             show=args.mostrar, simulate_tokens=args.simular_tokens)
     dashboard = write_results(output, rows, events).resolve()
     print(f"\nDashboard: {dashboard}\nLogs y trazas: {dashboard.parent}")

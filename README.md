@@ -10,7 +10,7 @@ Continuación del caso de atención primaria municipal de la EP1. El prototipo o
 .\.venv\Scripts\python.exe -m src.salud_agent.ep3_web --abrir
 ```
 
-En [el dashboard local](http://127.0.0.1:8765/) elija **Todos los casos** o un **Escenario** individual y pulse **Ejecutar agente**. El lote completo ejecuta las 24 consultas más una falla controlada. La página muestra métricas, trazas y tokens simulados de la nueva ejecución. Cada corrida se guarda en `runtime/ep3_web/`. Para detener el servidor iniciado en PowerShell, presione `Ctrl+C`. Si el puerto está ocupado, use `--puerto 8766`.
+En [el dashboard local](http://127.0.0.1:8765/) elija **Todos los casos** o un **Escenario** individual y pulse **Ejecutar agente**. El lote completo ejecuta 24 consultas (ocho casos, tres repeticiones) y muestra métricas, trazas y tokens simulados. Cada corrida se guarda en `runtime/ep3_web/`. Para detener el servidor iniciado en PowerShell, presione `Ctrl+C`. Si el puerto está ocupado, use `--puerto 8766`.
 
 ### Desde PowerShell
 
@@ -20,18 +20,17 @@ Con el entorno instalado, ejecute desde la raíz del repositorio:
 .\.venv\Scripts\python.exe -m src.salud_agent.ep3 --mostrar --abrir
 ```
 
-En macOS o Linux use `.venv/bin/python` en lugar de `.\.venv\Scripts\python.exe`. La demo ejecuta ocho consultas sintéticas tres veces y provoca una falla de escritura controlada. Abre un dashboard interactivo y guarda `consultas.jsonl`, `trazas.jsonl` y `resumen.json` bajo `runtime/ep3/`. Las trazas se generan localmente sin API key. Tras instalar las dependencias, la demo funciona sin internet.
+En macOS o Linux use `.venv/bin/python` en lugar de `.\.venv\Scripts\python.exe`. La demo ejecuta ocho consultas sintéticas tres veces. Abre un dashboard interactivo y guarda `consultas.jsonl`, `trazas.jsonl` y `resumen.json` bajo `runtime/ep3/`. Las trazas se generan localmente sin API key. Tras instalar las dependencias, esta demo funciona sin internet.
 
 - **Para mostrar el flujo completo del agente:** filtre `urgencia` y compare su traza con `agenda`. En la terminal se ven el plan, la respuesta y la auditoría de cada caso.
 - **Para mostrar una discrepancia:** elija `Discrepancia` y compare la ruta esperada y la observada de `caida_variante`.
-- **Para mostrar el diagnóstico técnico:** elija `Falla controlada` y busque `persist (OSError)` en la traza.
 
-Puede ejecutar un caso aislado con `--caso urgencia --repeticiones 1 --mostrar --abrir`. El dashboard también acepta una corrida guardada al abrir el `dashboard.html` que generó ese comando. Consulte [métricas y guion de defensa](docs/observabilidad_ep3.md), [captura del dashboard](evidence/ep3/dashboard.png) y [resultados de referencia](evidence/ep3/resumen.json).
+Puede ejecutar un caso aislado con `--caso urgencia --repeticiones 1 --mostrar --abrir`. Para revisar una corrida guardada, abra el `dashboard.html` que se generó. Consulte el [guion de defensa](docs/observabilidad_ep3.md) y los [resultados de referencia](evidence/ep3_tokens/resumen.json).
 
 ### Simulación del uso de tokens de un LLM
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.salud_agent.ep3 --simular-tokens --sin-falla --abrir
+.\.venv\Scripts\python.exe -m src.salud_agent.ep3 --simular-tokens --abrir
 ```
 
 La simulación ejecuta el agente local, arma el mismo texto de entrada del modo con LLM y usa una respuesta determinista como salida simulada. `tiktoken` cuenta los tokens de ambos textos con la codificación de referencia de `gpt-4o-mini`. Se pueden ver los totales y el desglose por consulta. La primera carga del vocabulario del tokenizador puede necesitar internet. Los conteos corresponden al contenido de la simulación y excluyen metadatos del proveedor, llamadas de API y consumo facturado. Evidencia en [`evidence/ep3_tokens`](evidence/ep3_tokens).
