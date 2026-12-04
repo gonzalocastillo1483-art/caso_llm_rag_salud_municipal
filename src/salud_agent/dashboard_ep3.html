@@ -21,6 +21,11 @@
     dt { font-size: 13px; }
     dd { margin: 4px 0; font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }
     .metric small { display: block; font-size: 12px; font-weight: 400; color: #496069; }
+    details { margin-top: 10px; }
+    summary { width: fit-content; cursor: pointer; color: #185a91; font-size: 13px; font-weight: 650; }
+    details > .muted { margin: 8px 0; }
+    #token-summary { margin-top: 6px; }
+    #metric-details .graphs { margin-top: 14px; }
     .graphs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
     .bars { display: grid; gap: 8px; }
     .bar { display: grid; grid-template-columns: minmax(85px, 130px) minmax(35px, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
@@ -61,10 +66,16 @@
       <h2 id="metrics-heading">Métricas de la corrida</h2>
       <dl class="metrics" id="metrics"></dl>
       <p class="muted" id="injected"></p>
-    </section>
-    <section class="graphs" aria-label="Distribución de latencias">
-      <div><h2>Mediana por nodo · ms</h2><div class="bars" id="node-bars"></div></div>
-      <div><h2>Mediana por caso · ms</h2><div class="bars" id="case-bars"></div></div>
+      <p class="muted" id="token-summary" hidden></p>
+      <details id="metric-details" hidden>
+        <summary>Más métricas y gráficos</summary>
+        <p class="muted" id="advanced-metrics"></p>
+        <p class="muted" id="run-metadata"></p>
+        <div class="graphs">
+          <div><h2>Mediana por nodo · ms</h2><div class="bars" id="node-bars"></div></div>
+          <div><h2>Mediana por caso · ms</h2><div class="bars" id="case-bars"></div></div>
+        </div>
+      </details>
     </section>
     <section aria-labelledby="traces-heading">
       <h2 id="traces-heading">Consultas y trazas</h2>
@@ -74,7 +85,7 @@
         <p class="muted" id="count"></p>
       </div>
       <div class="detail" id="detail" aria-live="polite"></div>
-      <div class="scroll"><table><thead><tr><th scope="col">Traza</th><th scope="col">Caso</th><th scope="col">Ruta</th><th scope="col">Acción</th><th scope="col">Latencia</th><th scope="col">Resultado</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th scope="col">Caso</th><th scope="col">Ruta observada</th><th scope="col">Latencia</th><th scope="col">Resultado</th><th scope="col">Traza</th></tr></thead><tbody id="rows"></tbody></table></div>
     </section>
   </main>
   <script type="application/json" id="data"><!-- DATA --></script>
@@ -94,14 +105,12 @@
     }
     const simulation = metadata.token_simulation;
     const mode = simulation ? 'Simulación local de LLM' : 'Modo local determinista';
-    get('run').textContent = metadata.created_utc ? `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python} · ${mode}` : 'Sin corridas en esta sesión';
+    get('run').textContent = metadata.created_utc ? mode : 'Sin corridas en esta sesión';
     const cards = [
       ['Precisión ruta + acción', ...ratio(metrics.correct, metrics.requests)],
-      ['Fuente esperada en top 1', ...ratio(metrics.top_source_hits, metrics.source_checks)],
       ['Consistencia por caso', ...ratio(metrics.consistent_cases, metrics.repeated_cases)],
       ['Errores técnicos', ...ratio(metrics.technical_errors, metrics.requests)],
-      ['Latencia mediana', ms(metrics.p50_ms)], ['Latencia P95', ms(metrics.p95_ms)],
-      ['CPU acumulada del proceso', ms(metrics.cpu_total_ms)],
+      ['Latencia mediana', ms(metrics.p50_ms)],
     ];
     for (const [name, value, count] of cards) {
       const card = add(get('metrics'), 'div', undefined, 'metric');
@@ -109,12 +118,17 @@
       const metric = add(card, 'dd', value);
       if (count) add(metric, 'small', count);
     }
-    get('injected').textContent = rows.length ? `${metrics.requests} solicitudes del lote regular · Fallas inyectadas fuera de los indicadores generales: ${metrics.injected_errors}` : 'Aún no hay métricas de ejecución.';
+    const failureCount = metrics.injected_errors ? ` + ${metrics.injected_errors} falla controlada` : '';
+    get('injected').textContent = rows.length ? `${metrics.requests} consultas regulares${failureCount}` : 'Aún no hay métricas de ejecución.';
     if (simulation) {
-      const tokenMetrics = add(get('injected').parentElement, 'p', undefined, 'muted');
-      tokenMetrics.style.marginTop = '8px';
-      tokenMetrics.textContent = `Tokens de contenido simulados (${simulation.model_reference}): ${fmt.format(simulation.total_input_tokens)} de entrada + ${fmt.format(simulation.total_output_tokens)} de salida. ${simulation.simulated_generations} consultas con generación y ${simulation.skipped_generation} sin generación.`;
+      const summary = get('token-summary');
+      summary.hidden = false;
+      summary.textContent = `Tokens simulados: ${fmt.format(simulation.total_input_tokens)} de entrada y ${fmt.format(simulation.total_output_tokens)} de salida · ${simulation.simulated_generations} consultas con generación`;
     }
+    get('metric-details').hidden = !rows.length;
+    const sources = ratio(metrics.top_source_hits, metrics.source_checks).join(' · ');
+    get('advanced-metrics').textContent = `Latencia P95: ${ms(metrics.p95_ms)} · CPU acumulada: ${ms(metrics.cpu_total_ms)} · Acierto de la primera fuente: ${sources}`;
+    get('run-metadata').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python}${simulation ? ` · Referencia: ${simulation.model_reference}` : ''}`;
     function plot(target, entries) {
       entries.sort((a, b) => b[1] - a[1]);
       const max = Math.max(0.001, ...entries.map((entry) => entry[1]));
@@ -139,19 +153,43 @@
     }));
     for (const name of new Set(rows.map((row) => row.case))) add(get('case'), 'option', name).value = name;
 
+    const routes = { administrativa: 'Administrativa', sensible: 'Datos sensibles', contingencia: 'Contingencia', emergencia: 'Posible urgencia' };
+    const actions = { responder_con_fuentes: 'Responder con fuentes', aplicar_contingencia: 'Aplicar contingencia', escalar_urgencia: 'Derivar por urgencia', escalar_sin_evidencia: 'Derivar por falta de respaldo' };
+    function resultLabel(row) {
+      if (row.injected) return 'Falla controlada';
+      if (row.status === 'error') return 'Error técnico';
+      return row.correct ? 'Coincide' : 'Discrepancia';
+    }
+    function decision(route, action) {
+      return [routes[route] || route, actions[action] || action].filter(Boolean).join(' · ') || 'Sin decisión';
+    }
+
     let selected;
     function showTrace(row) {
       const detail = get('detail');
       detail.replaceChildren();
       if (!row) return add(detail, 'p', 'Sin consultas para este filtro.');
-      add(detail, 'p', `${row.case} #${row.repetition} · UTC ${row.timestamp_utc} · CPU ${ms(row.cpu_ms)}`);
-      add(detail, 'p', `Traza ${row.trace_id} · Auditoría ${row.audit_id || 'sin ID'}`, 'muted');
-      add(detail, 'p', `Esperado ${row.expected_route} / ${row.expected_action} · Observado ${row.route || '—'} / ${row.action || row.error_type || '—'}`);
-      if (row.expected_source || row.top_source) add(detail, 'p', `Fuente esperada ${row.expected_source || '—'} · Primera cita ${row.top_source || '—'}`, 'muted');
-      if (simulation) add(detail, 'p', row.generation_simulated ? `Tokens simulados: ${fmt.format(row.input_tokens)} de entrada · ${fmt.format(row.output_tokens)} de salida` : 'Generación omitida · 0 tokens', 'muted');
-      add(detail, 'p', events.filter((event) => event.trace_id === row.trace_id).map((event) =>
+      const trace = events.filter((event) => event.trace_id === row.trace_id);
+      const failure = trace.find((event) => event.status === 'error');
+      const heading = add(detail, 'p');
+      add(heading, 'strong', `${row.case} #${row.repetition}`);
+      add(heading, 'span', ` · ${resultLabel(row)}`, row.correct ? undefined : 'warn');
+      add(detail, 'p', `Esperado: ${decision(row.expected_route, row.expected_action)}`);
+      if (row.status === 'error') {
+        const step = failure?.node === 'persist' ? 'guardado (persist)' : failure?.node;
+        add(detail, 'p', `Observado: ${step ? `falló el paso ${step}` : 'falló la ejecución'} (${row.error_type})`);
+      } else {
+        add(detail, 'p', `Observado: ${decision(row.route, row.action)}`);
+      }
+      const more = add(detail, 'details');
+      add(more, 'summary', 'Ver detalle técnico');
+      add(more, 'p', `Traza: ${row.trace_id} · Auditoría: ${row.audit_id || 'sin ID'}`, 'muted');
+      add(more, 'p', `UTC ${row.timestamp_utc} · CPU ${ms(row.cpu_ms)}`, 'muted');
+      if (row.expected_source || row.top_source) add(more, 'p', `Fuente esperada: ${row.expected_source || '—'} · Primera cita: ${row.top_source || '—'}`, 'muted');
+      if (simulation) add(more, 'p', row.generation_simulated ? `Tokens simulados: ${fmt.format(row.input_tokens)} de entrada · ${fmt.format(row.output_tokens)} de salida` : 'Generación omitida · 0 tokens', 'muted');
+      add(more, 'p', trace.map((event) =>
         `${event.node} ${ms(event.duration_ms)}${event.status === 'error' ? ` (${event.error_type})` : ''}`
-      ).join(' → ') || 'Sin eventos de nodo registrados.');
+      ).join(' → ') || 'Sin eventos de nodo registrados.', 'muted');
     }
     function update() {
       const status = get('status').value;
@@ -171,8 +209,10 @@
       for (const row of filtered) {
         const tr = add(body, 'tr');
         tr.setAttribute('aria-selected', row.trace_id === selected);
-        const button = add(add(tr, 'td'), 'button', row.trace_id.slice(0, 8));
-        button.setAttribute('aria-label', `Ver traza ${row.trace_id.slice(0, 8)} de ${row.case}`);
+        for (const value of [`${row.case} #${row.repetition}`, routes[row.route] || row.route || '—', ms(row.duration_ms)]) add(tr, 'td', value);
+        add(tr, 'td', resultLabel(row), row.correct ? undefined : 'warn');
+        const button = add(add(tr, 'td'), 'button', 'Ver traza');
+        button.setAttribute('aria-label', `Ver traza de ${row.case}, intento ${row.repetition}`);
         button.setAttribute('aria-pressed', row.trace_id === selected);
         button.addEventListener('click', () => {
           selected = row.trace_id;
@@ -183,8 +223,6 @@
             current.querySelector('button').setAttribute('aria-pressed', active);
           }
         });
-        for (const value of [`${row.case} #${row.repetition}`, row.route || '—', row.action || '—', ms(row.duration_ms)]) add(tr, 'td', value);
-        add(tr, 'td', row.injected ? 'Falla controlada' : row.status === 'error' ? 'Error técnico' : row.correct ? 'Coincide' : 'Discrepancia', row.correct ? undefined : 'warn');
       }
     }
     get('case').addEventListener('change', update);
