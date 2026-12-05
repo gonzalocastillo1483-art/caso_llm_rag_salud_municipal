@@ -25,14 +25,6 @@
     summary { width: fit-content; cursor: pointer; color: #185a91; font-size: 13px; font-weight: 650; }
     details > .muted { margin: 8px 0; }
     #token-summary { margin-top: 6px; }
-    #metric-details .graphs { margin-top: 14px; }
-    .graphs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
-    .bars { display: grid; gap: 8px; }
-    .bar { display: grid; grid-template-columns: minmax(85px, 130px) minmax(35px, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
-    .bar span:first-child { overflow-wrap: anywhere; }
-    .track { height: 9px; background: #e1e9eb; border-radius: 2px; }
-    .fill { display: block; height: 100%; border-radius: 2px; background: #287c72; }
-    #case-bars .fill { background: #345d8b; }
     .filter { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
     label { display: grid; gap: 4px; font-size: 13px; }
     select, button { font: inherit; color: inherit; }
@@ -54,7 +46,6 @@
     .warn { color: #8e3618; font-weight: 650; }
     @media (max-width: 700px) {
       header div, main { padding-inline: 14px; }
-      .graphs { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -67,15 +58,6 @@
       <dl class="metrics" id="metrics"></dl>
       <p class="muted" id="injected"></p>
       <p class="muted" id="token-summary" hidden></p>
-      <details id="metric-details" hidden>
-        <summary>Más métricas y gráficos</summary>
-        <p class="muted" id="advanced-metrics"></p>
-        <p class="muted" id="run-metadata"></p>
-        <div class="graphs">
-          <div><h2>Mediana por nodo · ms</h2><div class="bars" id="node-bars"></div></div>
-          <div><h2>Mediana por caso · ms</h2><div class="bars" id="case-bars"></div></div>
-        </div>
-      </details>
     </section>
     <section aria-labelledby="traces-heading">
       <h2 id="traces-heading">Consultas y trazas</h2>
@@ -125,32 +107,6 @@
       summary.hidden = false;
       summary.textContent = `Tokens simulados: ${fmt.format(simulation.total_input_tokens)} de entrada y ${fmt.format(simulation.total_output_tokens)} de salida · ${simulation.simulated_generations} consultas con generación`;
     }
-    get('metric-details').hidden = !rows.length;
-    const sources = ratio(metrics.top_source_hits, metrics.source_checks).join(' · ');
-    get('advanced-metrics').textContent = `Latencia P95: ${ms(metrics.p95_ms)} · CPU acumulada: ${ms(metrics.cpu_total_ms)} · Acierto de la primera fuente: ${sources}`;
-    get('run-metadata').textContent = `${metadata.created_utc} · ${metadata.platform} · Python ${metadata.python}${simulation ? ` · Referencia: ${simulation.model_reference}` : ''}`;
-    function plot(target, entries) {
-      entries.sort((a, b) => b[1] - a[1]);
-      const max = Math.max(0.001, ...entries.map((entry) => entry[1]));
-      for (const [name, value, count] of entries) {
-        const bar = add(target, 'div', undefined, 'bar');
-        add(bar, 'span', name);
-        const track = add(bar, 'span', undefined, 'track');
-        track.setAttribute('aria-hidden', 'true');
-        add(track, 'span', undefined, 'fill').style.width = `${100 * value / max}%`;
-        add(bar, 'span', `${ms(value)} · n=${count}`);
-      }
-    }
-    plot(get('node-bars'), Object.entries(metrics.nodes).map(([name, value]) => [name, value.median_ms, value.count]));
-    const byCase = new Map();
-    for (const row of rows.filter((row) => !row.injected)) {
-      if (!byCase.has(row.case)) byCase.set(row.case, []);
-      byCase.get(row.case).push(row.duration_ms);
-    }
-    plot(get('case-bars'), [...byCase].map(([name, values]) => {
-      values.sort((a, b) => a - b);
-      return [name, (values[Math.floor((values.length - 1) / 2)] + values[Math.floor(values.length / 2)]) / 2, values.length];
-    }));
     for (const name of new Set(rows.map((row) => row.case))) add(get('case'), 'option', name).value = name;
     if (rows.some((row) => row.injected)) add(get('status'), 'option', 'Falla controlada').value = 'injected';
 
