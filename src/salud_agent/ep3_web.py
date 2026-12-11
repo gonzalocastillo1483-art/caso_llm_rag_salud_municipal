@@ -4,8 +4,9 @@ import argparse
 from functools import partial
 from html import escape
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 from urllib.parse import parse_qs
 from uuid import uuid4
 import webbrowser
@@ -21,37 +22,41 @@ CASES_BY_NAME = {case.name: case for case in CASES}
 class DashboardSession:
     def __init__(self, output: Path) -> None:
         self.output = output
-        self.dashboard: Path | None = None
-        self.selected = "todos"
+        self._latest: tuple[Path, str] | None = None
+        self._run_lock = Lock()
 
     def run(self, selected: str) -> None:
         full_run = selected == "todos"
         cases = CASES if full_run else [CASES_BY_NAME[selected]]
-        rows, events = run_suite(cases, 3 if full_run else 1, inject=False, show=False, simulate_tokens=True)
-        self.dashboard = write_results(self.output / uuid4().hex[:12], rows, events)
-        self.selected = selected
+        with self._run_lock:
+            rows, events = run_suite(cases, 3 if full_run else 1, inject=False, show=False, simulate_tokens=True)
+            dashboard = write_results(self.output / uuid4().hex[:12], rows, events)
+            self._latest = (dashboard, selected)
 
     def page(self, error: str = "") -> str:
+        dashboard, selected = self._latest or (None, "todos")
         options = [("todos", "Todos los casos"), *((name, name.replace("_", " ")) for name in CASES_BY_NAME)]
         options_html = "".join(
-            f'<option value="{escape(name)}"{" selected" if name == self.selected else ""}>{escape(label)}</option>'
+            f'<option value="{escape(name)}"{" selected" if name == selected else ""}>{escape(label)}</option>'
             for name, label in options
         )
-        run_status = "Corrida completada" if self.dashboard else "Listo para ejecutar"
+        run_status = "Corrida completada" if dashboard else "Listo para ejecutar"
         status = f'<p class="warn" role="alert">{escape(error)}</p>' if error else f'<p class="muted" role="status">{run_status}</p>'
         form = (
             '<form id="live-run" class="run-controls" action="/ejecutar" method="post">'
             f'<label>Escenario <select name="escenario">{options_html}</select></label>'
             f'<button type="submit">Ejecutar agente</button>{status}</form>'
         )
-        if self.dashboard is None:
+        if dashboard is None:
             page = render_dashboard({"metrics": summarize([], [])}, [], [])
         else:
-            page = self.dashboard.read_text(encoding="utf-8")
+            page = dashboard.read_text(encoding="utf-8")
         return page.replace("<!-- LIVE CONTROLS -->", form, 1)
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
+    timeout = 10
+
     def __init__(self, *args, session: DashboardSession, **kwargs) -> None:
         self.session = session
         super().__init__(*args, **kwargs)
@@ -113,7 +118,7 @@ def main() -> None:
     parser.add_argument("--abrir", action="store_true", help="Abre el dashboard en el navegador")
     args = parser.parse_args()
     handler = partial(DashboardHandler, session=DashboardSession(ROOT / "runtime" / "ep3_web"))
-    with HTTPServer((HOST, args.puerto), handler) as server:
+    with ThreadingHTTPServer((HOST, args.puerto), handler) as server:
         url = f"http://{HOST}:{server.server_port}/"
         print(f"Dashboard EP3: {url}", flush=True)
         if args.abrir:

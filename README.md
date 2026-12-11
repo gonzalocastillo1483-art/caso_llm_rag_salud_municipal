@@ -2,6 +2,8 @@
 
 Continuación del caso de atención primaria municipal de la EP1. El prototipo orienta a funcionarios en consultas administrativas, recupera protocolos locales, conserva contexto, registra decisiones y cambia su plan ante urgencias, datos sensibles o caídas del sistema.
 
+**Evaluación Final Transversal:** [informe, notebook y presentación](entrega_eft/README.md).
+
 ## EP3 · Ejecutar y mostrar en vivo
 
 ### Desde el dashboard
